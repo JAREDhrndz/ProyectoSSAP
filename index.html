@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Proyecto SSAP - Canvas Interactivo</title>
+    <!-- Tailwind CSS para el diseño responsivo y moderno -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome para los iconos -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <!-- Google Fonts: Inter para un look tecnológico y limpio -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+            },
+            colors: {
+              brand: {
+                dark: '#0f172a', // Slate 900
+                primary: '#3b82f6', // Blue 500
+                secondary: '#8b5cf6', // Violet 500
+                accent: '#10b981', // Emerald 500
+                light: '#f8fafc', // Slate 50
+              },
+            },
+            animation: {
+              'fade-in': 'fadeIn 0.5s ease-out forwards',
+              'slide-up': 'slideUp 0.6s ease-out forwards',
+              'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            },
+            keyframes: {
+              fadeIn: {
+                '0%': { opacity: '0' },
+                '100%': { opacity: '1' },
+              },
+              slideUp: {
+                '0%': { opacity: '0', transform: 'translateY(20px)' },
+                '100%': { opacity: '1', transform: 'translateY(0)' },
+              },
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      /* Estilos personalizados adicionales */
+      body {
+        background-color: #0f172a;
+        color: #f8fafc;
+        overflow-x: hidden;
+      }
+
+      .glass-panel {
+        background: rgba(30, 41, 59, 0.7);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
+          0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      }
+
+      .gradient-text {
+        background: linear-gradient(to right, #3b82f6, #8b5cf6);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+
+      .nav-link {
+        transition: all 0.3s ease;
+        position: relative;
+      }
+
+      .nav-link::after {
+        content: '';
+        position: absolute;
+        width: 0;
+        height: 2px;
+        bottom: -4px;
+        left: 0;
+        background: linear-gradient(to right, #3b82f6, #8b5cf6);
+        transition: width 0.3s ease;
+      }
+
+      .nav-link:hover::after,
+      .nav-link.active::after {
+        width: 100%;
+      }
+
+      /* Ocultar secciones por defecto para la navegación SPA simulada */
+      .content-section {
+        display: none;
+        opacity: 0;
+        transform: translateY(20px);
+        transition: opacity 0.5s ease, transform 0.5s ease;
+      }
+
+      .content-section.active {
+        display: block;
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      /* Estilos para barras de progreso */
+      .progress-bar-bg {
+        background-color: rgba(255, 255, 255, 0.1);
+        border-radius: 9999px;
+        overflow: hidden;
+      }
+
+      .progress-bar-fill {
+        height: 100%;
+        border-radius: 9999px;
+        transition: width 1s ease-in-out;
+      }
+
+      /* Efecto hover en tarjetas */
+      .hover-card {
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+      }
+      .hover-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.3);
+        border-color: rgba(59, 130, 246, 0.5);
+      }
+
+      /* Línea de tiempo (Gantt simplificado) */
+      .timeline-track {
+        position: relative;
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 8px;
+        height: 40px;
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+      }
+      .timeline-bar {
+        position: absolute;
+        height: 24px;
+        border-radius: 12px;
+        background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+        display: flex;
+        align-items: center;
+        padding: 0 10px;
+        font-size: 0.75rem;
+        font-weight: bold;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        box-shadow: 0 0 10px rgba(139, 92, 246, 0.4);
+        cursor: pointer;
+        transition: all 0.3s ease;
+      }
+      .timeline-bar:hover {
+        transform: scaleY(1.1);
+        box-shadow: 0 0 15px rgba(139, 92, 246, 0.6);
+      }
+
+      /* Partículas de fondo animadas (simuladas con CSS para ligereza) */
+      .bg-particles {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      .particle {
+        position: absolute;
+        background: rgba(59, 130, 246, 0.1);
+        border-radius: 50%;
+        animation: float 20s infinite linear;
+      }
+      @keyframes float {
+        0% {
+          transform: translateY(100vh) translateX(0);
+          opacity: 0;
+        }
+        10% {
+          opacity: 1;
+        }
+        90% {
+          opacity: 1;
+        }
+        100% {
+          transform: translateY(-100px) translateX(100px);
+          opacity: 0;
+        }
+      }
+    </style>
+  </head>
+  <body
+    class="antialiased min-h-screen flex flex-col selection:bg-brand-secondary selection:text-white"
+  >
+    <div class="bg-particles" id="particles-container">
+      <!-- Partículas inyectadas por JS -->
+    </div>
+
+    <nav
+      class="sticky top-0 z-50 glass-panel border-b-0 border-brand-primary/20"
+    >
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-16">
+          <div class="flex-shrink-0 flex items-center gap-3">
+            <div
+              class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-primary to-brand-secondary flex items-center justify-center shadow-lg shadow-brand-primary/30"
+            >
+              <i class="fa-solid fa-network-wired text-white text-xl"></i>
+            </div>
+            <span class="font-bold text-xl tracking-tight"
+              >SSAP<span class="text-brand-primary">.Core</span></span
+            >
+          </div>
+
+          <!-- Menú Desktop -->
+          <div class="hidden md:block">
+            <div class="ml-10 flex items-baseline space-x-8">
+              <button
+                onclick="showSection('contexto')"
+                class="nav-link active text-gray-300 hover:text-white px-3 py-2 rounded-md text-sm font-medium"
+              >
+                Contexto
+              </button>
+              <button
+                onclick="showSection('estrategia')"
+                class="nav-link text-gray-300 hover:text-white px-3 py-2 rounded-md text-sm font-medium"
+              >
+                Estrategia
+              </button>
+              <button
+                onclick="showSection('planificacion')"
+                class="nav-link text-gray-300 hover:text-white px-3 py-2 rounded-md text-sm font-medium"
+              >
+                Planificación
+              </button>
+              <button
+                onclick="showSection('recursos')"
+                class="nav-link text-gray-300 hover:text-white px-3 py-2 rounded-md text-sm font-medium"
+              >
+                Recursos
+              </button>
+            </div>
+          </div>
+
+          <!-- Botón Menú Mobile -->
+          <div class="-mr-2 flex md:hidden">
+            <button
+              type="button"
+              onclick="toggleMobileMenu()"
+              class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-white hover:bg-slate-800 focus:outline-none"
+            >
+              <i class="fa-solid fa-bars text-xl"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Menú Mobile -->
+      <div
+        id="mobile-menu"
+        class="hidden md:hidden glass-panel border-t border-slate-700"
+      >
+        <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
+          <button
+            onclick="showSection('contexto'); toggleMobileMenu()"
+            class="block w-full text-left text-gray-300 hover:text-white px-3 py-2 rounded-md text-base font-medium"
+          >
+            Contexto
+          </button>
+          <button
+            onclick="showSection('estrategia'); toggleMobileMenu()"
+            class="block w-full text-left text-gray-300 hover:text-white px-3 py-2 rounded-md text-base font-medium"
+          >
+            Estrategia
+          </button>
+          <button
+            onclick="showSection('planificacion'); toggleMobileMenu()"
+            class="block w-full text-left text-gray-300 hover:text-white px-3 py-2 rounded-md text-base font-medium"
+          >
+            Planificación
+          </button>
+          <button
+            onclick="showSection('recursos'); toggleMobileMenu()"
+            class="block w-full text-left text-gray-300 hover:text-white px-3 py-2 rounded-md text-base font-medium"
+          >
+            Recursos
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Header Principal -->
+    <header
+      class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 text-center animate-slide-up"
+    >
+      <h1
+        class="text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight mb-4"
+      >
+        Proyecto <span class="gradient-text">SSAP</span>
+      </h1>
+      <p class="mt-4 max-w-2xl text-xl text-slate-300 mx-auto">
+        Sistema de Orquestación de Flujos de Trabajo y Gestión Documental
+        Dinámica.
+      </p>
+      <div
+        class="mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-800/50 border border-slate-700 text-sm text-slate-300"
+      >
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        Fase 2 - Unidad 2
+      </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+      <!-- SECCIÓN: CONTEXTO Y PROBLEMÁTICA -->
+      <section id="contexto" class="content-section active">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center mb-12">
+          <div class="space-y-6">
+            <h2
+              class="text-3xl font-bold border-b border-slate-700 pb-2 inline-block"
+            >
+              Problemática Actual
+            </h2>
+            <p class="text-slate-300 text-lg leading-relaxed">
+              Las operaciones actuales sufren ineficiencias severas debido a
+              procesos manuales y falta de herramientas integradas.
+            </p>
+
+            <div class="grid gap-4">
+              <div
+                class="glass-panel p-5 rounded-xl hover-card border-l-4 border-l-red-500"
+              >
+                <div class="flex items-start gap-4">
+                  <div class="bg-red-500/20 p-3 rounded-lg text-red-400 mt-1">
+                    <i class="fa-solid fa-hourglass-half text-xl"></i>
+                  </div>
+                  <div>
+                    <h3 class="text-xl font-semibold text-white mb-1">
+                      Cuellos de Botella
+                    </h3>
+                    <p class="text-slate-400">
+                      Procesamiento manual de documentación de embarques que
+                      genera retrasos críticos en la cadena de valor.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                class="glass-panel p-5 rounded-xl hover-card border-l-4 border-l-amber-500"
+              >
+                <div class="flex items-start gap-4">
+                  <div
+                    class="bg-amber-500/20 p-3 rounded-lg text-amber-400 mt-1"
+                  >
+                    <i class="fa-solid fa-route text-xl"></i>
+                  </div>
+                  <div>
+                    <h3 class="text-xl font-semibold text-white mb-1">
+                      Sin Trazabilidad
+                    </h3>
+                    <p class="text-slate-400">
+                      Ausencia de seguimiento en tiempo real en los estados de
+                      validación de los flujos de trabajo.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                class="glass-panel p-5 rounded-xl hover-card border-l-4 border-l-orange-500"
+              >
+                <div class="flex items-start gap-4">
+                  <div
+                    class="bg-orange-500/20 p-3 rounded-lg text-orange-400 mt-1"
+                  >
+                    <i class="fa-solid fa-shield-halved text-xl"></i>
+                  </div>
+                  <div>
+                    <h3 class="text-xl font-semibold text-white mb-1">
+                      Ausencia de RBAC
+                    </h3>
+                    <p class="text-slate-400">
+                      Falta de control de acceso basado en roles (RBAC) genera
+                      riesgos de seguridad y posibles pérdidas financieras.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Representación visual de la problemática vs solución -->
+          <div
+            class="glass-panel p-6 rounded-2xl relative overflow-hidden h-full flex flex-col justify-center items-center"
+          >
+            <div
+              class="absolute inset-0 bg-gradient-to-br from-slate-800/50 to-slate-900/80 z-0"
+            ></div>
+
+            <div class="relative z-10 w-full text-center space-y-8">
+              <div class="flex flex-col items-center gap-3">
+                <span
+                  class="text-red-400 text-sm font-bold uppercase tracking-wider"
+                  >Estado Actual (Caos)</span
+                >
+                <div class="flex justify-center gap-4 animate-pulse-slow">
+                  <i
+                    class="fa-regular fa-file-lines text-4xl text-slate-500"
+                  ></i>
+                  <i
+                    class="fa-solid fa-arrow-right-arrow-left text-2xl text-red-500"
+                  ></i>
+                  <i class="fa-solid fa-user-xmark text-4xl text-slate-500"></i>
+                </div>
+              </div>
+
+              <div class="flex justify-center">
+                <i
+                  class="fa-solid fa-angles-down text-3xl text-brand-secondary"
+                ></i>
+              </div>
+
+              <div class="flex flex-col items-center gap-3">
+                <span
+                  class="text-brand-accent text-sm font-bold uppercase tracking-wider"
+                  >Solución SSAP (Orden)</span
+                >
+                <div
+                  class="flex justify-center items-center gap-6 bg-slate-800 p-4 rounded-xl border border-brand-primary/30 shadow-[0_0_15px_rgba(59,130,246,0.3)]"
+                >
+                  <div class="text-center">
+                    <i
+                      class="fa-solid fa-server text-brand-primary text-3xl mb-2 block"
+                    ></i>
+                    <span class="text-xs text-slate-400">Convex DB</span>
+                  </div>
+                  <i
+                    class="fa-solid fa-arrow-right-arrow-left text-brand-secondary"
+                  ></i>
+                  <div class="text-center">
+                    <i
+                      class="fa-solid fa-sitemap text-brand-secondary text-3xl mb-2 block"
+                    ></i>
+                    <span class="text-xs text-slate-400">Orquestador</span>
+                  </div>
+                  <i
+                    class="fa-solid fa-arrow-right-arrow-left text-brand-secondary"
+                  ></i>
+                  <div class="text-center">
+                    <i
+                      class="fa-solid fa-shield-check text-brand-accent text-3xl mb-2 block"
+                    ></i>
+                    <span class="text-xs text-slate-400">Clerk RBAC</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN: ESTRATEGIA (Misión, Visión, Objetivos) -->
+      <section id="estrategia" class="content-section">
+        <!-- Identidad Estratégica -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
+          <div
+            class="glass-panel p-8 rounded-2xl flex flex-col items-center text-center hover-card border-t-4 border-brand-primary"
+          >
+            <div
+              class="w-16 h-16 rounded-full bg-brand-primary/20 flex items-center justify-center mb-6"
+            >
+              <i class="fa-solid fa-bullseye text-3xl text-brand-primary"></i>
+            </div>
+            <h3 class="text-2xl font-bold mb-4">Misión</h3>
+            <p class="text-slate-300">
+              Automatizar y asegurar los procesos administrativos de nuestros
+              clientes mediante soluciones de software robustas de alta
+              disponibilidad.
+            </p>
+          </div>
+
+          <div
+            class="glass-panel p-8 rounded-2xl flex flex-col items-center text-center hover-card border-t-4 border-brand-secondary"
+          >
+            <div
+              class="w-16 h-16 rounded-full bg-brand-secondary/20 flex items-center justify-center mb-6"
+            >
+              <i class="fa-solid fa-eye text-3xl text-brand-secondary"></i>
+            </div>
+            <h3 class="text-2xl font-bold mb-4">Visión</h3>
+            <p class="text-slate-300">
+              Ser la plataforma de orquestación documental referente en la
+              región norte del país para el año 2028.
+            </p>
+          </div>
+
+          <div
+            class="glass-panel p-8 rounded-2xl flex flex-col items-center text-center hover-card border-t-4 border-brand-accent md:col-span-2 lg:col-span-1"
+          >
+            <div
+              class="w-16 h-16 rounded-full bg-brand-accent/20 flex items-center justify-center mb-6"
+            >
+              <i class="fa-solid fa-gem text-3xl text-brand-accent"></i>
+            </div>
+            <h3 class="text-2xl font-bold mb-4">Valores</h3>
+            <div class="flex flex-wrap justify-center gap-2 w-full">
+              <span
+                class="px-3 py-1 bg-slate-800 rounded-full text-sm font-medium text-emerald-400 border border-emerald-500/30"
+                ><i class="fa-solid fa-lock mr-1"></i> Seguridad</span
+              >
+              <span
+                class="px-3 py-1 bg-slate-800 rounded-full text-sm font-medium text-emerald-400 border border-emerald-500/30"
+                ><i class="fa-solid fa-magnifying-glass mr-1"></i>
+                Transparencia</span
+              >
+              <span
+                class="px-3 py-1 bg-slate-800 rounded-full text-sm font-medium text-emerald-400 border border-emerald-500/30"
+                ><i class="fa-solid fa-bolt mr-1"></i> Eficiencia</span
+              >
+              <span
+                class="px-3 py-1 bg-slate-800 rounded-full text-sm font-medium text-emerald-400 border border-emerald-500/30"
+                ><i class="fa-solid fa-microchip mr-1"></i> Resp.
+                Tecnológica</span
+              >
+            </div>
+          </div>
+        </div>
+
+        <!-- Objetivos Estratégicos -->
+        <h2 class="text-3xl font-bold mb-8 text-center">
+          <span class="border-b-2 border-brand-secondary pb-2"
+            >Objetivos Estratégicos</span
+          >
+        </h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
+          <div
+            class="glass-panel p-6 rounded-xl relative overflow-hidden group"
+          >
+            <div
+              class="absolute -right-10 -top-10 text-9xl text-slate-800/30 font-black group-hover:scale-110 transition-transform duration-500"
+            >
+              1
+            </div>
+            <div class="relative z-10">
+              <h3
+                class="text-2xl font-bold text-white mb-3 flex items-center gap-2"
+              >
+                <span class="text-brand-primary"
+                  ><i class="fa-solid fa-layer-group"></i
+                ></span>
+                OE1 - Plataforma Base
+              </h3>
+              <p class="text-slate-300 mb-4">
+                Desarrollar e implementar la plataforma de orquestación de
+                flujos dinámicos y gestión documental con control de acceso
+                avanzado para reducir tiempos operativos en un
+                <strong class="text-white">40% en 4 meses</strong>.
+              </p>
+
+              <div class="space-y-3 mt-6 border-t border-slate-700 pt-4">
+                <div class="flex items-center justify-between text-sm">
+                  <span class="text-slate-400">Progreso Estimado</span>
+                  <span class="text-brand-primary font-bold">0%</span>
+                </div>
+                <div class="h-2 progress-bar-bg">
+                  <div
+                    class="progress-bar-fill bg-brand-primary"
+                    style="width: 0%"
+                    data-target="0"
+                  ></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div
+            class="glass-panel p-6 rounded-xl relative overflow-hidden group"
+          >
+            <div
+              class="absolute -right-10 -top-10 text-9xl text-slate-800/30 font-black group-hover:scale-110 transition-transform duration-500"
+            >
+              2
+            </div>
+            <div class="relative z-10">
+              <h3
+                class="text-2xl font-bold text-white mb-3 flex items-center gap-2"
+              >
+                <span class="text-brand-secondary"
+                  ><i class="fa-solid fa-cloud-arrow-up"></i
+                ></span>
+                OE2 - Infraestructura
+              </h3>
+              <p class="text-slate-300 mb-4">
+                Garantizar la estabilidad de la infraestructura cloud y asegurar
+                una adopción guiada del
+                <strong class="text-white"
+                  >100% de la plantilla operativa</strong
+                >
+                en los primeros 6 meses tras el despliegue.
+              </p>
+
+              <div class="space-y-3 mt-6 border-t border-slate-700 pt-4">
+                <div class="flex items-center justify-between text-sm">
+                  <span class="text-slate-400">Progreso Estimado</span>
+                  <span class="text-brand-secondary font-bold">0%</span>
+                </div>
+                <div class="h-2 progress-bar-bg">
+                  <div
+                    class="progress-bar-fill bg-brand-secondary"
+                    style="width: 0%"
+                    data-target="0"
+                  ></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Matriz de Ansoff (Acordeón interactivo) -->
+        <div class="glass-panel rounded-2xl overflow-hidden mb-8">
+          <button
+            onclick="toggleAnsoff()"
+            class="w-full p-6 flex justify-between items-center bg-slate-800/50 hover:bg-slate-800 transition-colors"
+          >
+            <h3 class="text-xl font-bold flex items-center gap-3">
+              <i class="fa-solid fa-chess-knight text-brand-accent"></i>
+              Matriz de Ansoff - Optimización Estratégica
+            </h3>
+            <i
+              id="ansoff-icon"
+              class="fa-solid fa-chevron-down transition-transform duration-300"
+            ></i>
+          </button>
+          <div
+            id="ansoff-content"
+            class="hidden p-6 border-t border-slate-700 bg-slate-900/50"
+          >
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div class="bg-slate-800 p-4 rounded-lg border border-slate-700">
+                <h4 class="text-blue-400 font-semibold mb-2">
+                  <i class="fa-solid fa-expand mr-2"></i>Campo de Actividad
+                </h4>
+                <p class="text-sm text-slate-300 mb-2">
+                  Expandir a flujos multi-inquilino por sucursales.
+                </p>
+                <span
+                  class="inline-block bg-blue-900/50 text-blue-300 text-xs px-2 py-1 rounded"
+                  >+2 sem | +50% valor comercial</span
+                >
+              </div>
+              <div class="bg-slate-800 p-4 rounded-lg border border-slate-700">
+                <h4 class="text-purple-400 font-semibold mb-2">
+                  <i class="fa-solid fa-arrow-trend-up mr-2"></i>Vector de
+                  Crecimiento
+                </h4>
+                <p class="text-sm text-slate-300 mb-2">
+                  Versión SaaS para sector logístico regional.
+                </p>
+                <span
+                  class="inline-block bg-purple-900/50 text-purple-300 text-xs px-2 py-1 rounded"
+                  >+3 sem | Ingresos recurrentes</span
+                >
+              </div>
+              <div class="bg-slate-800 p-4 rounded-lg border border-slate-700">
+                <h4 class="text-emerald-400 font-semibold mb-2">
+                  <i class="fa-solid fa-medal mr-2"></i>Ventajas Competitivas
+                </h4>
+                <p class="text-sm text-slate-300 mb-2">
+                  Indexación de metadatos con IA para tags.
+                </p>
+                <span
+                  class="inline-block bg-emerald-900/50 text-emerald-300 text-xs px-2 py-1 rounded"
+                  >+2 sem | $8,000 MXN en APIs</span
+                >
+              </div>
+              <div class="bg-slate-800 p-4 rounded-lg border border-slate-700">
+                <h4 class="text-amber-400 font-semibold mb-2">
+                  <i class="fa-solid fa-people-arrows mr-2"></i>Efecto Sinérgico
+                </h4>
+                <p class="text-sm text-slate-300 mb-2">
+                  CI/CD unificado con validación de roles.
+                </p>
+                <span
+                  class="inline-block bg-amber-900/50 text-amber-300 text-xs px-2 py-1 rounded"
+                  >+1 sem | Ahorra 20% en QA</span
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN: PLANIFICACIÓN (Tácticas y Cronograma) -->
+      <section id="planificacion" class="content-section">
+        <h2 class="text-3xl font-bold mb-8">
+          <span class="border-b-2 border-brand-primary pb-2"
+            >Desglose Táctico</span
+          >
+        </h2>
+
+        <!-- Tabla de Objetivos Tácticos -->
+        <div
+          class="glass-panel rounded-xl overflow-hidden mb-12 border border-slate-700"
+        >
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-800/80 border-b border-slate-700">
+                  <th class="p-4 font-semibold text-slate-200">Objetivo</th>
+                  <th class="p-4 font-semibold text-slate-200">
+                    Objetivo Táctico (OT)
+                  </th>
+                  <th class="p-4 font-semibold text-slate-200">Responsable</th>
+                  <th class="p-4 font-semibold text-slate-200">Plazo</th>
+                </tr>
+              </thead>
+              <tbody class="text-slate-300 text-sm">
+                <tr
+                  class="border-b border-slate-700/50 hover:bg-slate-800/40 transition-colors"
+                >
+                  <td class="p-4 font-medium text-brand-primary">OE1</td>
+                  <td class="p-4">
+                    <strong class="text-white">OT1.1:</strong> Esquema de datos
+                    en Convex con RBAC
+                    <div class="mt-1 text-xs text-slate-500">
+                      Modelar colecciones, TS, funciones de validación.
+                    </div>
+                  </td>
+                  <td class="p-4">
+                    <span class="px-2 py-1 bg-slate-700 rounded text-xs"
+                      >Backend/Infra</span
+                    >
+                  </td>
+                  <td class="p-4 font-mono text-brand-accent">S1 - S3</td>
+                </tr>
+                <tr
+                  class="border-b border-slate-700/50 hover:bg-slate-800/40 transition-colors"
+                >
+                  <td class="p-4 font-medium text-brand-primary">OE1</td>
+                  <td class="p-4">
+                    <strong class="text-white">OT1.2:</strong> Interfaz Next.js
+                    con Clerk
+                    <div class="mt-1 text-xs text-slate-500">
+                      App Router, UI/UX, hooks reactivos.
+                    </div>
+                  </td>
+                  <td class="p-4">
+                    <span class="px-2 py-1 bg-slate-700 rounded text-xs"
+                      >Frontend/UI</span
+                    >
+                  </td>
+                  <td class="p-4 font-mono text-brand-accent">S3 - S7</td>
+                </tr>
+                <tr
+                  class="border-b border-slate-700/50 hover:bg-slate-800/40 transition-colors"
+                >
+                  <td class="p-4 font-medium text-brand-primary">OE1</td>
+                  <td class="p-4">
+                    <strong class="text-white">OT1.3:</strong> Motor de
+                    transiciones y tareas dinámicas
+                    <div class="mt-1 text-xs text-slate-500">
+                      Máquina de estados, auditoría, tiempo real.
+                    </div>
+                  </td>
+                  <td class="p-4">
+                    <span class="px-2 py-1 bg-slate-700 rounded text-xs"
+                      >Ing. Software</span
+                    >
+                  </td>
+                  <td class="p-4 font-mono text-brand-accent">S5 - S8</td>
+                </tr>
+                <tr
+                  class="border-b border-slate-700/50 hover:bg-slate-800/40 transition-colors bg-slate-800/20"
+                >
+                  <td class="p-4 font-medium text-brand-secondary">OE2</td>
+                  <td class="p-4">
+                    <strong class="text-white">OT2.1:</strong> Infraestructura
+                    cloud y CI/CD
+                    <div class="mt-1 text-xs text-slate-500">
+                      Flujos YAML, protección, SSL.
+                    </div>
+                  </td>
+                  <td class="p-4">
+                    <span class="px-2 py-1 bg-slate-700 rounded text-xs"
+                      >DevOps</span
+                    >
+                  </td>
+                  <td class="p-4 font-mono text-brand-accent">S7 - S8</td>
+                </tr>
+                <tr
+                  class="border-b border-slate-700/50 hover:bg-slate-800/40 transition-colors bg-slate-800/20"
+                >
+                  <td class="p-4 font-medium text-brand-secondary">OE2</td>
+                  <td class="p-4">
+                    <strong class="text-white">OT2.2:</strong> Pruebas
+                    automatizadas y auditorías
+                    <div class="mt-1 text-xs text-slate-500">
+                      E2E, análisis estático, accesibilidad.
+                    </div>
+                  </td>
+                  <td class="p-4">
+                    <span class="px-2 py-1 bg-slate-700 rounded text-xs"
+                      >QA</span
+                    >
+                  </td>
+                  <td class="p-4 font-mono text-brand-accent">S8 - S10</td>
+                </tr>
+                <tr
+                  class="hover:bg-slate-800/40 transition-colors bg-slate-800/20"
+                >
+                  <td class="p-4 font-medium text-brand-secondary">OE2</td>
+                  <td class="p-4">
+                    <strong class="text-white">OT2.3:</strong> Capacitación
+                    presencial y digital
+                    <div class="mt-1 text-xs text-slate-500">
+                      Material didáctico, talleres, mesa de servicio.
+                    </div>
+                  </td>
+                  <td class="p-4">
+                    <span class="px-2 py-1 bg-slate-700 rounded text-xs"
+                      >Implementación</span
+                    >
+                  </td>
+                  <td class="p-4 font-mono text-brand-accent">S10 - S12</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- KPIs Visuales -->
+        <h3 class="text-xl font-bold mb-6 flex items-center gap-2">
+          <i class="fa-solid fa-chart-pie text-brand-primary"></i> Metas
+          Tácticas Clave
+        </h3>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
+          <div
+            class="glass-panel p-4 rounded-xl text-center flex flex-col justify-center items-center h-32 hover-card"
+          >
+            <span class="text-3xl font-black text-white mb-1">100%</span>
+            <span class="text-xs text-slate-400 uppercase tracking-wide"
+              >Tablas Convex</span
+            >
+            <i
+              class="fa-solid fa-database absolute opacity-10 text-5xl right-2 bottom-2"
+            ></i>
+          </div>
+          <div
+            class="glass-panel p-4 rounded-xl text-center flex flex-col justify-center items-center h-32 hover-card"
+          >
+            <span class="text-3xl font-black text-white mb-1">4</span>
+            <span class="text-xs text-slate-400 uppercase tracking-wide"
+              >Tableros Next.js</span
+            >
+            <i
+              class="fa-solid fa-table-columns absolute opacity-10 text-5xl right-2 bottom-2"
+            ></i>
+          </div>
+          <div
+            class="glass-panel p-4 rounded-xl text-center flex flex-col justify-center items-center h-32 hover-card border-brand-accent border-b-2"
+          >
+            <span class="text-3xl font-black text-brand-accent mb-1">80%</span>
+            <span class="text-xs text-slate-400 uppercase tracking-wide"
+              >Cobertura Código</span
+            >
+            <i
+              class="fa-solid fa-code-commit absolute opacity-10 text-5xl right-2 bottom-2"
+            ></i>
+          </div>
+          <div
+            class="glass-panel p-4 rounded-xl text-center flex flex-col justify-center items-center h-32 hover-card"
+          >
+            <span class="text-3xl font-black text-white mb-1">5</span>
+            <span class="text-xs text-slate-400 uppercase tracking-wide"
+              >Superusuarios</span
+            >
+            <i
+              class="fa-solid fa-users absolute opacity-10 text-5xl right-2 bottom-2"
+            ></i>
+          </div>
+        </div>
+
+        <!-- Cronograma Interactivo (Gantt) -->
+        <h3 class="text-xl font-bold mb-6 flex items-center gap-2">
+          <i class="fa-regular fa-calendar-days text-brand-secondary"></i>
+          Cronograma de 12 Semanas
+        </h3>
+        <div class="glass-panel p-6 rounded-xl overflow-x-auto mb-8">
+          <div class="min-w-[800px]">
+            <!-- Encabezado de semanas -->
+            <div class="flex ml-32 mb-4 border-b border-slate-700 pb-2">
+              <div
+                class="flex-1 text-center text-xs font-semibold text-slate-400"
+              >
+                S1-S2
+              </div>
+              <div
+                class="flex-1 text-center text-xs font-semibold text-slate-400"
+              >
+                S3-S4
+              </div>
+              <div
+                class="flex-1 text-center text-xs font-semibold text-slate-400"
+              >
+                S5-S6
+              </div>
+              <div
+                class="flex-1 text-center text-xs font-semibold text-slate-400"
+              >
+                S7-S8
+              </div>
+              <div
+                class="flex-1 text-center text-xs font-semibold text-slate-400"
+              >
+                S9-S10
+              </div>
+              <div
+                class="flex-1 text-center text-xs font-semibold text-slate-400"
+              >
+                S11-S12
+              </div>
+            </div>
+
+            <!-- Pistas de Gantt -->
+            <div class="relative">
+              <!-- Líneas verticales guía -->
+              <div
+                class="absolute top-0 bottom-0 left-32 right-0 flex pointer-events-none opacity-20"
+              >
+                <div class="flex-1 border-l border-slate-500"></div>
+                <div class="flex-1 border-l border-slate-500"></div>
+                <div class="flex-1 border-l border-slate-500"></div>
+                <div class="flex-1 border-l border-slate-500"></div>
+                <div class="flex-1 border-l border-slate-500"></div>
+                <div class="flex-1 border-l border-slate-500"></div>
+                <div
+                  class="absolute right-0 top-0 bottom-0 border-l border-slate-500"
+                ></div>
+              </div>
+
+              <!-- Tareas -->
+              <div class="flex items-center mb-4">
+                <div class="w-32 text-sm font-medium text-slate-300">OT1.1</div>
+                <div class="flex-1 relative h-8 bg-slate-800/50 rounded">
+                  <div
+                    class="timeline-bar"
+                    style="left: 0%; width: 25%"
+                    title="S1-S3: Esquema Convex"
+                  >
+                    Esquema Convex
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center mb-4">
+                <div class="w-32 text-sm font-medium text-slate-300">OT1.2</div>
+                <div class="flex-1 relative h-8 bg-slate-800/50 rounded">
+                  <div
+                    class="timeline-bar from-blue-500 to-cyan-500"
+                    style="left: 16.6%; width: 41.6%"
+                    title="S3-S7: Next.js + Clerk"
+                  >
+                    Next.js UI
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center mb-4">
+                <div class="w-32 text-sm font-medium text-slate-300">OT1.3</div>
+                <div class="flex-1 relative h-8 bg-slate-800/50 rounded">
+                  <div
+                    class="timeline-bar from-indigo-500 to-blue-500"
+                    style="left: 33.3%; width: 33.3%"
+                    title="S5-S8: Motor Transiciones"
+                  >
+                    Motor de Flujos
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center mb-4">
+                <div class="w-32 text-sm font-medium text-slate-300">OT2.1</div>
+                <div class="flex-1 relative h-8 bg-slate-800/50 rounded">
+                  <div
+                    class="timeline-bar from-purple-500 to-pink-500"
+                    style="left: 50%; width: 16.6%"
+                    title="S7-S8: CI/CD"
+                  >
+                    Cloud & CI/CD
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center mb-4">
+                <div class="w-32 text-sm font-medium text-slate-300">OT2.2</div>
+                <div class="flex-1 relative h-8 bg-slate-800/50 rounded">
+                  <div
+                    class="timeline-bar from-pink-500 to-rose-500"
+                    style="left: 58.3%; width: 25%"
+                    title="S8-S10: QA"
+                  >
+                    QA & Testing
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center mb-2">
+                <div class="w-32 text-sm font-medium text-slate-300">OT2.3</div>
+                <div class="flex-1 relative h-8 bg-slate-800/50 rounded">
+                  <div
+                    class="timeline-bar from-emerald-500 to-teal-500"
+                    style="left: 75%; width: 25%"
+                    title="S10-S12: Capacitación"
+                  >
+                    Adopción
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN: RECURSOS -->
+      <section id="recursos" class="content-section">
+        <h2 class="text-3xl font-bold mb-8 text-center">
+          <span class="border-b-2 border-brand-accent pb-2"
+            >Asignación de Recursos</span
+          >
+        </h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <!-- Talento Humano -->
+          <div class="glass-panel p-6 rounded-xl hover-card">
+            <h3
+              class="text-xl font-bold mb-4 text-white flex items-center gap-2"
+            >
+              <i class="fa-solid fa-users-gear text-brand-primary"></i> Talento
+              Humano
+            </h3>
+            <div class="space-y-4">
+              <div
+                class="flex justify-between items-center p-3 bg-slate-800/50 rounded-lg border border-slate-700/50"
+              >
+                <div>
+                  <div class="font-semibold text-slate-200">
+                    Líder de Proyecto / Fullstack
+                  </div>
+                  <div class="text-xs text-slate-400">
+                    Gestión y Arquitectura
+                  </div>
+                </div>
+                <div class="text-brand-accent font-mono font-medium">
+                  $45,000 MXN
+                </div>
+              </div>
+              <div
+                class="flex justify-between items-center p-3 bg-slate-800/50 rounded-lg border border-slate-700/50"
+              >
+                <div>
+                  <div class="font-semibold text-slate-200">
+                    Backend / DevOps
+                  </div>
+                  <div class="text-xs text-slate-400">Convex, Infra, CI/CD</div>
+                </div>
+                <div class="text-brand-accent font-mono font-medium">
+                  $35,000 MXN
+                </div>
+              </div>
+              <div
+                class="flex justify-between items-center p-3 bg-slate-800/50 rounded-lg border border-slate-700/50"
+              >
+                <div>
+                  <div class="font-semibold text-slate-200">
+                    Frontend / Diseñador UI
+                  </div>
+                  <div class="text-xs text-slate-400">
+                    Next.js, Tailwind, UX
+                  </div>
+                </div>
+                <div class="text-brand-accent font-mono font-medium">
+                  $30,000 MXN
+                </div>
+              </div>
+              <div
+                class="flex justify-between items-center p-3 bg-slate-800/50 rounded-lg border border-slate-700/50"
+              >
+                <div>
+                  <div class="font-semibold text-slate-200">
+                    QA Automation / Soporte
+                  </div>
+                  <div class="text-xs text-slate-400">
+                    Testing, Capacitación
+                  </div>
+                </div>
+                <div class="text-brand-accent font-mono font-medium">
+                  $25,000 MXN
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Materiales y Presupuesto -->
+          <div
+            class="glass-panel p-6 rounded-xl flex flex-col justify-between hover-card border-t-4 border-brand-accent"
+          >
+            <div>
+              <h3
+                class="text-xl font-bold mb-4 text-white flex items-center gap-2"
+              >
+                <i class="fa-solid fa-wallet text-brand-accent"></i> Inversión
+                Material y Tecnológica
+              </h3>
+
+              <ul class="space-y-3 mb-6">
+                <li class="flex justify-between text-sm">
+                  <span class="text-slate-300"
+                    ><i class="fa-solid fa-desktop text-slate-500 w-5"></i>
+                    Workstations (4x)</span
+                  >
+                  <span class="font-mono">$80,000 MXN</span>
+                </li>
+                <li class="flex justify-between text-sm">
+                  <span class="text-slate-300"
+                    ><i class="fa-solid fa-cloud text-blue-400 w-5"></i> Nube
+                    (Convex, Vercel)</span
+                  >
+                  <span class="font-mono">$9,500 MXN</span>
+                </li>
+                <li class="flex justify-between text-sm">
+                  <span class="text-slate-300"
+                    ><i class="fa-solid fa-key text-amber-400 w-5"></i>
+                    Licencias (Figma, GitHub)</span
+                  >
+                  <span class="font-mono">$6,000 MXN</span>
+                </li>
+              </ul>
+            </div>
+
+            <div
+              class="bg-slate-900 rounded-xl p-4 border border-brand-accent/30 shadow-inner"
+            >
+              <div class="flex justify-between text-sm mb-2 text-slate-400">
+                <span>Subtotal Operativo Base</span>
+                <span>$230,500 MXN</span>
+              </div>
+              <div class="flex justify-between text-sm mb-3 text-slate-400">
+                <span>Fondo Contingencia (10%)</span>
+                <span>$23,050 MXN</span>
+              </div>
+              <div
+                class="border-t border-slate-700 pt-3 flex justify-between items-end"
+              >
+                <span class="text-lg font-bold text-white"
+                  >Inversión Total Estimada</span
+                >
+                <span class="text-2xl font-black text-brand-accent font-mono"
+                  >$253,550
+                  <span class="text-sm font-normal text-slate-400"
+                    >MXN</span
+                  ></span
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-12 text-center">
+          <button
+            onclick="launchProject()"
+            id="btn-launch"
+            class="relative overflow-hidden group bg-gradient-to-r from-brand-primary to-brand-secondary text-white font-bold py-4 px-10 rounded-full text-lg shadow-lg hover:shadow-[0_0_20px_rgba(139,92,246,0.6)] transition-all duration-300 transform hover:-translate-y-1"
+          >
+            <span class="relative z-10 flex items-center gap-2"
+              ><i class="fa-solid fa-rocket"></i> Iniciar Fase de
+              Desarrollo</span
+            >
+            <div
+              class="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out"
+            ></div>
+          </button>
+          <div
+            id="launch-msg"
+            class="h-6 mt-4 text-emerald-400 font-medium opacity-0 transition-opacity duration-500"
+          ></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto border-t border-slate-800 glass-panel py-6">
+      <div
+        class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-4"
+      >
+        <div class="text-slate-400 text-sm">
+          &copy; 2026 Proyecto SSAP. Fase 2 - Unidad 2.
+        </div>
+        <div class="flex gap-4 text-slate-500">
+          <i
+            class="fa-brands fa-react hover:text-cyan-400 transition-colors cursor-pointer text-xl"
+            title="Next.js / React"
+          ></i>
+          <i
+            class="fa-solid fa-database hover:text-brand-secondary transition-colors cursor-pointer text-xl"
+            title="Convex"
+          ></i>
+          <i
+            class="fa-solid fa-shield hover:text-blue-500 transition-colors cursor-pointer text-xl"
+            title="Clerk"
+          ></i>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      // Navegación estilo SPA
+      function showSection(sectionId) {
+        // Ocultar todas las secciones
+        document.querySelectorAll('.content-section').forEach((sec) => {
+          sec.classList.remove('active');
+        });
+        // Quitar clase active de los botones
+        document.querySelectorAll('.nav-link').forEach((btn) => {
+          btn.classList.remove('active', 'text-white');
+          btn.classList.add('text-gray-300');
+        });
+
+        // Mostrar sección seleccionada
+        const selectedSection = document.getElementById(sectionId);
+        selectedSection.classList.add('active');
+
+        // Marcar botón activo (busca todos los botones que llaman a esta función con este ID)
+        const activeBtns = document.querySelectorAll(
+          `.nav-link[onclick*="'${sectionId}'"]`
+        );
+        activeBtns.forEach((btn) => {
+          btn.classList.add('active', 'text-white');
+          btn.classList.remove('text-gray-300');
+        });
+
+        // Trigger animaciones al entrar a la sección
+        if (sectionId === 'estrategia') {
+          setTimeout(animateProgressBars, 100);
+        }
+      }
+
+      // Toggle Menú Móvil
+      function toggleMobileMenu() {
+        const menu = document.getElementById('mobile-menu');
+        menu.classList.toggle('hidden');
+      }
+
+      // Acordeón Matriz Ansoff
+      function toggleAnsoff() {
+        const content = document.getElementById('ansoff-content');
+        const icon = document.getElementById('ansoff-icon');
+
+        if (content.classList.contains('hidden')) {
+          content.classList.remove('hidden');
+          icon.classList.add('rotate-180');
+        } else {
+          content.classList.add('hidden');
+          icon.classList.remove('rotate-180');
+        }
+      }
+
+      // Animación de barras de progreso
+      function animateProgressBars() {
+        const bars = document.querySelectorAll('.progress-bar-fill');
+        bars.forEach((bar) => {
+          // Simulamos un progreso inicial para el dashboard (ej. 15% y 5%)
+          const isOE1 = bar.classList.contains('bg-brand-primary');
+          const targetWidth = isOE1 ? '15%' : '5%';
+
+          // Pequeño delay para el efecto
+          setTimeout(() => {
+            bar.style.width = targetWidth;
+            // Actualizar texto
+            const textSpan =
+              bar.parentElement.previousElementSibling.querySelector(
+                'span:last-child'
+              );
+            if (textSpan) {
+              // Animación de conteo numérico simple
+              let current = 0;
+              const target = parseInt(targetWidth);
+              const interval = setInterval(() => {
+                if (current >= target) {
+                  clearInterval(interval);
+                  textSpan.innerText = targetWidth;
+                } else {
+                  current++;
+                  textSpan.innerText = current + '%';
+                }
+              }, 50);
+            }
+          }, 300);
+        });
+      }
+
+      // Sistema de Partículas de fondo
+      function createParticles() {
+        const container = document.getElementById('particles-container');
+        const particleCount = 20;
+
+        for (let i = 0; i < particleCount; i++) {
+          const particle = document.createElement('div');
+          particle.classList.add('particle');
+
+          // Propiedades aleatorias
+          const size = Math.random() * 80 + 20; // 20px a 100px
+          const posX = Math.random() * 100; // 0% a 100% de la pantalla
+          const delay = Math.random() * 20; // 0s a 20s de delay
+          const duration = Math.random() * 10 + 15; // 15s a 25s de duración
+
+          particle.style.width = `${size}px`;
+          particle.style.height = `${size}px`;
+          particle.style.left = `${posX}vw`;
+          particle.style.animationDelay = `${delay}s`;
+          particle.style.animationDuration = `${duration}s`;
+
+          container.appendChild(particle);
+        }
+      }
+
+      // Simulación de lanzamiento
+      function launchProject() {
+        const btn = document.getElementById('btn-launch');
+        const msg = document.getElementById('launch-msg');
+        const icon = btn.querySelector('i');
+
+        btn.disabled = true;
+        icon.classList.remove('fa-rocket');
+        icon.classList.add('fa-circle-notch', 'fa-spin');
+
+        setTimeout(() => {
+          icon.classList.remove('fa-circle-notch', 'fa-spin');
+          icon.classList.add('fa-check');
+          btn.classList.replace('from-brand-primary', 'from-emerald-500');
+          btn.classList.replace('to-brand-secondary', 'to-emerald-600');
+
+          msg.innerText =
+            '¡Entorno de staging inicializado. Repositorios creados!';
+          msg.classList.remove('opacity-0');
+
+          // Mostrar alerta bonita simulada (evitando alert() nativo)
+          createCustomAlert(
+            '¡Proyecto Lanzado!',
+            'La Fase 2 ha comenzado oficialmente. Revisa los tableros de Kanban.'
+          );
+        }, 2000);
+      }
+
+      // Función para crear un alert custom (ya que no se debe usar alert nativo)
+      function createCustomAlert(title, message) {
+        const alertBox = document.createElement('div');
+        alertBox.className =
+          'fixed bottom-4 right-4 max-w-sm w-full bg-slate-800 border-l-4 border-emerald-500 rounded-lg shadow-2xl p-4 transform transition-all duration-500 translate-y-full z-[100]';
+        alertBox.innerHTML = `
+                <div class="flex items-start justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-emerald-500/20 p-2 rounded-full text-emerald-400">
+                            <i class="fa-solid fa-check"></i>
+                        </div>
+                        <div>
+                            <h4 class="text-white font-bold">${title}</h4>
+                            <p class="text-slate-300 text-sm mt-1">${message}</p>
+                        </div>
+                    </div>
+                    <button class="text-slate-400 hover:text-white" onclick="this.parentElement.parentElement.remove()">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            `;
+
+        document.body.appendChild(alertBox);
+
+        // Animar entrada
+        setTimeout(() => {
+          alertBox.classList.remove('translate-y-full');
+        }, 100);
+
+        // Auto remover
+        setTimeout(() => {
+          alertBox.classList.add('translate-y-full');
+          setTimeout(() => alertBox.remove(), 500);
+        }, 5000);
+      }
+
+      // Inicializar
+      window.onload = function () {
+        createParticles();
+        // Iniciar en la primera pestaña
+        showSection('contexto');
+      };
+    </script>
+  </body>
+</html>
